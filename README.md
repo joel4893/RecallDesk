@@ -2,6 +2,10 @@
 
 **Memory for context. Governance for action. Evidence for truth.**
 
+https://github.com/user-attachments/assets/016aee68-08e8-4503-b34b-a29b481280ab
+
+**Read the write-up:** [Memory Isn't Truth: Building an AI Support Agent That Verifies Before It Acts](https://dev.to/joel_35ee4a2e1029ab3be255/memory-isnt-truth-building-an-ai-support-agent-that-verifies-before-it-acts-2nh7)
+
 RecallDesk is a memory-powered AI customer-support agent that remembers customer interactions across sessions and executes consequential actions through a governed execution layer.
 
 Built for **Hack With Hyderabad 4.0**, RecallDesk combines Hindsight, Groq, Invoke and a simulated payment provider to demonstrate how AI agents can deliver continuity without sacrificing execution safety.
