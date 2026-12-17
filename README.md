@@ -77,8 +77,8 @@ Instead:
 
 1. RecallDesk submits a refund request through the Invoke Python SDK.
 2. Invoke evaluates the agent's identity, permissions and applicable policies.
-3. Invoke's policy decides whether the refund runs, is held for human approval, or is denied.
-4. Once cleared, Invoke routes the operation to SimPay through MCP.
+3. Workspace policy holds the refund for human approval. RecallDesk's agent key can request a refund but cannot approve one: only a workspace owner or admin can.
+4. Once approved, Invoke routes the operation to SimPay through MCP.
 5. SimPay records the simulated refund.
 6. RecallDesk independently retrieves and validates the provider record.
 7. The verified outcome is retained in Hindsight.
@@ -95,7 +95,7 @@ Priya reports a duplicate payment of ₹2,000 for order `ORD-1042`. The original
 
 **Execution**
 
-RecallDesk requests a simulated refund through Invoke. Invoke checks the request against the workspace policy, which approves it, and SimPay records the refund. Under a stricter policy, the same request would be held for human approval: RecallDesk would return `pending_approval`, and no money would move until someone approved it in Invoke.
+RecallDesk requests a simulated refund through Invoke. Workspace policy holds `pay.create_refund` for human approval, so RecallDesk returns `pending_approval` and no money moves. A workspace owner approves the request in Invoke, and SimPay then records the refund.
 
 **Verification**
 
@@ -322,7 +322,7 @@ Every provider call in RecallDesk, both executing a refund and verifying one, go
 
 What this gives the agent:
 
-- **Policy before money moves.** Every refund is checked against Invoke policy before it reaches the provider. Policy can approve it, deny it, or hold it until a person approves it in Invoke.
+- **Human approval before money moves.** Workspace policy holds every `pay.create_refund` call until a person approves it in Invoke. The agent cannot approve its own refund: approving takes an owner or admin key, and RecallDesk runs on an agent key. The read-only tools, `pay.get_refund` and `pay.list_refunds`, run without approval.
 - **One action, one effect.** Each refund carries a stable idempotency key (`recalldesk:refund:<order_id>`). A retry returns the original receipt instead of creating a second refund.
 - **Honest uncertainty.** If Invoke cannot confirm whether an action completed, RecallDesk says so instead of guessing or retrying blindly.
 - **Separate read and write paths.** Verification uses the read-only `pay.get_refund` tool without a fixed idempotency key, so every check fetches the provider's current state.
@@ -332,7 +332,7 @@ What this gives the agent:
 ## Safety and Design Principles
 
 - The language model does not directly execute payment operations.
-- Every refund is checked against Invoke policy, which can require human approval.
+- Refunds require human approval through Invoke, and the agent cannot approve its own requests.
 - Agent permissions restrict available tools.
 - Idempotency keys protect repeated execution requests.
 - Provider status is independently checked.
