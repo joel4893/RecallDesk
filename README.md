@@ -1,5 +1,8 @@
 # RecallDesk
 
+[![tests](https://github.com/joel4893/RecallDesk/actions/workflows/tests.yml/badge.svg)](https://github.com/joel4893/RecallDesk/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Memory for context. Governance for action. Evidence for truth.**
 
 https://github.com/user-attachments/assets/016aee68-08e8-4503-b34b-a29b481280ab
@@ -145,11 +148,14 @@ RecallDesk/
 ├── scripts/
 │   └── memory_test.py
 ├── tests/                # 114 tests, no API keys needed
+├── .github/workflows/
+│   └── tests.yml         # runs the tests on every push
 ├── data/                 # created at runtime, git-ignored
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── pytest.ini
 ├── .env.example
+├── LICENSE
 └── README.md
 ```
 
@@ -250,7 +256,7 @@ API documentation:
 
 ## Running the Tests
 
-The test suite needs no API keys and no running services. Groq, Hindsight and Invoke are replaced with in-process fakes, and SimPay runs against a temporary database.
+The test suite needs no API keys and no running services. GitHub Actions runs it on Python 3.12 and 3.13 on every push. Groq, Hindsight and Invoke are replaced with in-process fakes, and SimPay runs against a temporary database.
 
 ```bash
 pip install -r requirements-dev.txt
@@ -354,3 +360,7 @@ They should remember what matters, understand what remains unresolved, distingui
 RecallDesk explores what that experience looks like when persistent memory and governed execution work together.
 
 **Remember the customer. Verify the outcome. Act responsibly.**
+
+## License
+
+RecallDesk is released under the [MIT License](LICENSE).
