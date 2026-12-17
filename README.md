@@ -144,8 +144,11 @@ RecallDesk/
 │       └── server.py
 ├── scripts/
 │   └── memory_test.py
+├── tests/                # 114 tests, no API keys needed
 ├── data/                 # created at runtime, git-ignored
 ├── requirements.txt
+├── requirements-dev.txt
+├── pytest.ini
 ├── .env.example
 └── README.md
 ```
@@ -244,6 +247,23 @@ python -m uvicorn app.main:app \
 API documentation:
 
 `http://127.0.0.1:8000/docs`
+
+## Running the Tests
+
+The test suite needs no API keys and no running services. Groq, Hindsight and Invoke are replaced with in-process fakes, and SimPay runs against a temporary database.
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The 114 tests cover:
+
+- **Governed execution:** every Invoke outcome (committed, approval required, outcome unknown, denied, error) maps to an honest status, and retries reuse one idempotency key.
+- **Verification:** a refund counts as confirmed only when the Invoke receipt is verified and the provider record matches the order, charge, amount and currency. Anything unproven stays `unknown`.
+- **Memory:** verified outcomes are saved to Hindsight once, failed saves are retried, and a failed save never hides a confirmed refund.
+- **Email guard:** answers that promise unavailable email are replaced, while the verified outcome is kept.
+- **API and SimPay:** status codes, input validation, no leaked error details, and every database connection closed.
 
 ## API Endpoints
 
