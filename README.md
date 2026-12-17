@@ -74,8 +74,8 @@ Instead:
 
 1. RecallDesk submits a refund request through the Invoke Python SDK.
 2. Invoke evaluates the agent's identity, permissions and applicable policies.
-3. Refund execution is held for human approval.
-4. Once approved, Invoke routes the operation to SimPay through MCP.
+3. Invoke's policy decides whether the refund runs, is held for human approval, or is denied.
+4. Once cleared, Invoke routes the operation to SimPay through MCP.
 5. SimPay records the simulated refund.
 6. RecallDesk independently retrieves and validates the provider record.
 7. The verified outcome is retained in Hindsight.
@@ -92,7 +92,7 @@ Priya reports a duplicate payment of ₹2,000 for order `ORD-1042`. The original
 
 **Execution**
 
-RecallDesk requests a simulated refund through Invoke. The request is held for human approval. After approval, SimPay records the refund.
+RecallDesk requests a simulated refund through Invoke. Invoke checks the request against the workspace policy, which approves it, and SimPay records the refund. Under a stricter policy, the same request would be held for human approval: RecallDesk would return `pending_approval`, and no money would move until someone approved it in Invoke.
 
 **Verification**
 
@@ -296,7 +296,7 @@ Every provider call in RecallDesk, both executing a refund and verifying one, go
 
 What this gives the agent:
 
-- **Human approval before money moves.** Refund execution is held until a person approves it in Invoke.
+- **Policy before money moves.** Every refund is checked against Invoke policy before it reaches the provider. Policy can approve it, deny it, or hold it until a person approves it in Invoke.
 - **One action, one effect.** Each refund carries a stable idempotency key (`recalldesk:refund:<order_id>`). A retry returns the original receipt instead of creating a second refund.
 - **Honest uncertainty.** If Invoke cannot confirm whether an action completed, RecallDesk says so instead of guessing or retrying blindly.
 - **Separate read and write paths.** Verification uses the read-only `pay.get_refund` tool without a fixed idempotency key, so every check fetches the provider's current state.
@@ -306,7 +306,7 @@ What this gives the agent:
 ## Safety and Design Principles
 
 - The language model does not directly execute payment operations.
-- Refunds require human approval through Invoke.
+- Every refund is checked against Invoke policy, which can require human approval.
 - Agent permissions restrict available tools.
 - Idempotency keys protect repeated execution requests.
 - Provider status is independently checked.
