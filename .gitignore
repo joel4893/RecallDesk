@@ -1,0 +1,19 @@
+# Secrets: never commit real credentials (.env.example is still tracked)
+.env
+
+# Virtual environment
+.venv/
+
+# Local runtime databases (SimPay, memory-event tracking)
+data/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

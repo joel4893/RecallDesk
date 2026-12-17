@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pydantic
+groq
+python-dotenv
+hindsight-client
+mcp>=1.28,<2
+invokehq>=0.1.2,<0.2
