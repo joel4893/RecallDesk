@@ -26,7 +26,13 @@ DEMO_ORDERS = {
         "charge": "ch_ORD-1042",
         "amount": "2000.00",
         "currency": "INR",
-    }
+    },
+    "ORD-1043": {
+        "customer": "Priya Sharma",
+        "charge": "ch_ORD-1043",
+        "amount": "2000.00",
+        "currency": "INR",
+    },
 }
 
 
