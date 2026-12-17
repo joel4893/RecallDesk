@@ -1,5 +1,3 @@
-
-
 import json
 import logging
 import os
@@ -9,12 +7,12 @@ from pathlib import Path
 from dotenv import load_dotenv
 from groq import Groq
 
+from app.execution import verify_demo_refund
 from app.memory import (
     recall_interactions,
-    retain_interaction,
     reflect_on_customer,
+    retain_interaction,
 )
-from app.execution import verify_demo_refund
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -311,7 +309,25 @@ def respond_to_customer(message: str) -> dict:
         answer = _email_safe_answer(verification, mentions_email_preference)
 
     # 4. Retain the conversation, clearly distinguishing it from
-    # independently verified provider evidence.
+    # independently verified provider evidence. The customer still gets
+    # the answer if this fails; the response reports memory_saved=False.
+    try:
+        _retain_conversation(message, answer, verification)
+        memory_saved = True
+    except Exception:
+        logger.exception("Could not save the conversation to Hindsight")
+        memory_saved = False
+
+    return {
+        "answer": answer,
+        "memories_used": memories,
+        "memory_count": len(memories),
+        "memory_saved": memory_saved,
+        "live_verification": verification,
+    }
+
+
+def _retain_conversation(message: str, answer: str, verification) -> None:
     retain_interaction(
         content=f"""
 SUPPORT CONVERSATION RECORD
@@ -333,13 +349,6 @@ Only the authoritative provider verification result can establish
 the current refund outcome.
 """
     )
-
-    return {
-        "answer": answer,
-        "memories_used": memories,
-        "memory_count": len(memories),
-        "live_verification": verification,
-    }
 
 
 def generate_customer_brief() -> str:

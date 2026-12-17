@@ -1,7 +1,7 @@
-
 import os
-from hindsight_client import Hindsight
+
 from dotenv import load_dotenv
+from hindsight_client import Hindsight
 
 load_dotenv()
 

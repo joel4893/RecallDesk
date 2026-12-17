@@ -2,7 +2,7 @@ import os
 import re
 import sqlite3
 import uuid
-
+from contextlib import closing
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -11,7 +11,6 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
-
 
 ROOT = Path(__file__).resolve().parents[2]
 DB_PATH = Path(
@@ -53,7 +52,8 @@ def connect() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    with connect() as conn:
+    # closing() closes the connection; the inner `conn` context commits.
+    with closing(connect()) as conn, conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS refunds (
@@ -79,7 +79,7 @@ def validate_amount(value: str) -> str:
     try:
         amount = Decimal(value)
     except (InvalidOperation, TypeError, ValueError):
-        raise ToolError("Amount must be a valid decimal string.")
+        raise ToolError("Amount must be a valid decimal string.") from None
 
     if not amount.is_finite() or amount <= 0:
         raise ToolError("Amount must be greater than zero and finite.")
@@ -204,7 +204,7 @@ def get_refund(ref: str) -> dict[str, Any]:
 
     ref = validate_identifier(ref, "ref")
 
-    with connect() as conn:
+    with closing(connect()) as conn:
         row = conn.execute(
             "SELECT * FROM refunds WHERE refund_ref = ?",
             (ref,),
@@ -232,7 +232,7 @@ def list_refunds(charge: str, limit: int = 20) -> dict[str, Any]:
     if not 1 <= limit <= 100:
         raise ToolError("Limit must be between 1 and 100.")
 
-    with connect() as conn:
+    with closing(connect()) as conn:
         rows = conn.execute(
             """
             SELECT * FROM refunds

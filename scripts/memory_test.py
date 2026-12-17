@@ -1,12 +1,14 @@
 
 import sys
+
 from app.memory import (
+    close,
     create_memory_bank,
-    retain_interaction,
     recall_interactions,
     reflect_on_customer,
-    close,
+    retain_interaction,
 )
+
 
 def main():
     if len(sys.argv) != 2:
