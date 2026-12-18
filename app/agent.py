@@ -27,6 +27,21 @@ if not api_key:
 
 groq = Groq(api_key=api_key)
 
+
+class ServiceUnavailable(Exception):
+    """A live dependency failed. Says which one, so the desk can say so plainly."""
+
+    def __init__(self, service: str, message: str):
+        super().__init__(message)
+        self.service = service
+        self.message = message
+
+
+NO_MEMORY_CONTEXT = (
+    "Memory was unavailable for this reply: Hindsight did not answer. "
+    "Do not imply that you remember anything about this customer."
+)
+
 ORDER_PATTERN = re.compile(r"\bORD-\d+\b", re.IGNORECASE)
 
 SYSTEM_PROMPT = """
@@ -240,15 +255,23 @@ def _get_live_verification(message: str):
 
 
 def respond_to_customer(message: str) -> dict:
-    # 1. Retrieve historical context.
-    recall_result = recall_interactions(message)
+    # 1. Retrieve historical context. If Hindsight fails, still answer, but
+    # without memory, and say so in the response instead of hiding it.
+    try:
+        recall_result = recall_interactions(message)
+        recalled = recall_result.results[:8]
+        memory_recall_ok = True
+    except Exception:
+        logger.exception("Hindsight recall failed")
+        recalled = []
+        memory_recall_ok = False
 
     memories = [
         {
             "type": str(getattr(item, "type", "memory")),
             "text": str(item.text),
         }
-        for item in recall_result.results[:8]
+        for item in recalled
     ]
 
     memory_context = "\n\n".join(
@@ -256,7 +279,9 @@ def respond_to_customer(message: str) -> dict:
         for item in memories
     )
 
-    if not memory_context:
+    if not memory_recall_ok:
+        memory_context = NO_MEMORY_CONTEXT
+    elif not memory_context:
         memory_context = "No relevant historical memories found."
 
     # 2. Obtain authoritative current evidence when appropriate.
@@ -269,28 +294,35 @@ def respond_to_customer(message: str) -> dict:
     )
 
     # 3. Give Groq both sources, with an explicit evidence hierarchy.
-    completion = groq.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    SYSTEM_PROMPT
-                    + "\n\nHISTORICAL CUSTOMER MEMORY:\n"
-                    + memory_context
-                    + "\n\nCURRENT PROVIDER VERIFICATION:\n"
-                    + verification_context
-                    + "\n\nUse current verified evidence over historical claims."
-                ),
-            },
-            {
-                "role": "user",
-                "content": message,
-            },
-        ],
-        temperature=0.2,
-        max_completion_tokens=500,
-    )
+    try:
+        completion = groq.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        SYSTEM_PROMPT
+                        + "\n\nHISTORICAL CUSTOMER MEMORY:\n"
+                        + memory_context
+                        + "\n\nCURRENT PROVIDER VERIFICATION:\n"
+                        + verification_context
+                        + "\n\nUse current verified evidence over historical claims."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": message,
+                },
+            ],
+            temperature=0.2,
+            max_completion_tokens=500,
+        )
+    except Exception:
+        logger.exception("Groq completion failed")
+        raise ServiceUnavailable(
+            "groq",
+            "Groq didn't answer, so there's no reply. Nothing was saved.",
+        ) from None
 
     answer = completion.choices[0].message.content
 
@@ -322,6 +354,7 @@ def respond_to_customer(message: str) -> dict:
         "answer": answer,
         "memories_used": memories,
         "memory_count": len(memories),
+        "memory_recall_ok": memory_recall_ok,
         "memory_saved": memory_saved,
         "live_verification": verification,
     }

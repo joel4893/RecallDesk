@@ -1,19 +1,31 @@
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.agent import generate_customer_brief, respond_to_customer
-from app.execution import request_demo_refund, verify_demo_refund
+from app.agent import ServiceUnavailable, generate_customer_brief, respond_to_customer
+from app.execution import (
+    DEMO_ORDERS,
+    get_refund_status,
+    request_demo_refund,
+    verify_demo_refund,
+)
+from app.status import check_services
 
 logger = logging.getLogger(__name__)
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
     title="RecallDesk API",
     description="Memory-powered customer support agent",
     version="0.1.0",
 )
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class ChatRequest(BaseModel):
@@ -44,15 +56,49 @@ VERIFY_STATUS_CODES = {
 }
 
 
+@app.get("/", include_in_schema=False)
+def desk():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
 @app.get("/health")
 def health():
     return {"status": "healthy", "service": "RecallDesk"}
+
+
+@app.get("/demo/services")
+def services():
+    return check_services()
+
+
+@app.get("/demo/orders")
+def demo_orders():
+    return {
+        "orders": [
+            {
+                "order_id": order_id,
+                "customer": order["customer"],
+                "charge": order["charge"],
+                "amount": order["amount"],
+                "currency": order["currency"],
+            }
+            for order_id, order in DEMO_ORDERS.items()
+        ],
+        "synthetic": True,
+    }
 
 
 @app.post("/chat")
 def chat(request: ChatRequest):
     try:
         return respond_to_customer(request.message)
+
+    except ServiceUnavailable as exc:
+        # Already logged. The message is fixed text naming the service.
+        raise HTTPException(
+            status_code=502,
+            detail={"service": exc.service, "message": exc.message},
+        ) from None
 
     except Exception:
         # Full details go to the server log, never to the client.
@@ -109,4 +155,24 @@ def verify_refund(order_id: str):
         ) from None
 
     status_code = VERIFY_STATUS_CODES.get(result.get("status"), 500)
+    return JSONResponse(status_code=status_code, content=result)
+
+
+@app.get("/demo/refunds/{order_id}/status")
+def refund_status(order_id: str):
+    """Read-only: where a refund stands in Invoke, with its trace stages."""
+    try:
+        result = get_refund_status(order_id)
+
+    except Exception:
+        logger.exception("Refund status lookup failed")
+
+        raise HTTPException(
+            status_code=502,
+            detail="Refund status lookup failed.",
+        ) from None
+
+    # Any state Invoke reports is a successful lookup; only an order that
+    # isn't in the demo dataset is an error.
+    status_code = 404 if result.get("status") == "rejected" else 200
     return JSONResponse(status_code=status_code, content=result)

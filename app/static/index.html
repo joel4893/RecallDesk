@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RecallDesk · Support desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232F5BEA'/%3E%3Cpath d='M10 9h8a5 5 0 0 1 0 10h-8zM15 19l6 5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 6h6a4 4 0 0 1 0 8H7zM11 14l5 4"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/></symbol>
+      <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.2 2.7 17.5A2 2 0 0 0 4.4 20.5h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12h7"/></symbol>
+      <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3.2"/></symbol>
+      <symbol id="i-memory" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 2.9 7.8 7 9.5 4.1-1.7 7-5.2 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+      <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7 7.5 20h9l1-13"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><svg class="icon"><use href="#i-mark"/></svg></span>
+      <span class="brand-name">RecallDesk</span>
+      <span class="brand-sub">Support desk</span>
+    </div>
+    <p class="demo-note">Synthetic customer · simulated payments</p>
+    <div class="services">
+      <ul class="service-list" id="services" aria-label="Service status"></ul>
+      <button class="icon-btn" id="services-refresh" type="button" aria-label="Check services again" title="Check services again">
+        <svg class="icon"><use href="#i-refresh"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="desk">
+    <nav class="inbox" aria-label="Inbox">
+      <h2 class="pane-title">Inbox</h2>
+      <button class="convo is-active" type="button" aria-current="true">
+        <span class="avatar" aria-hidden="true">PS</span>
+        <span class="convo-text">
+          <span class="convo-top"><span class="convo-name">Priya Sharma</span><span class="convo-time" id="convo-time"></span></span>
+          <span class="convo-preview" id="convo-preview">Returning customer · duplicate charges</span>
+        </span>
+      </button>
+
+      <h2 class="pane-title">Priya's orders</h2>
+      <ul class="orders" id="orders" aria-label="Priya's orders"></ul>
+      <p class="pane-foot">Each order can be refunded once.</p>
+    </nav>
+
+    <main class="thread">
+      <header class="thread-head">
+        <span class="avatar avatar-lg" aria-hidden="true">PS</span>
+        <div class="thread-who">
+          <h1>Priya Sharma</h1>
+          <p>Synthetic customer · memory bank in Hindsight</p>
+        </div>
+        <button class="btn btn-quiet" id="clear-thread" type="button" aria-label="Clear conversation">
+          <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span class="btn-label">Clear conversation</span>
+        </button>
+      </header>
+
+      <ol class="messages" id="messages" aria-live="polite" aria-label="Conversation"></ol>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="suggestions" id="suggestions" aria-label="Suggested messages"></div>
+        <label class="composer-label" for="message">Message as Priya <span>· you're playing the customer</span></label>
+        <div class="composer-box">
+          <textarea id="message" name="message" rows="2" maxlength="2000" placeholder="Write what Priya says…" required></textarea>
+          <button class="btn btn-primary" id="send" type="submit">
+            <svg class="icon"><use href="#i-send"/></svg>Send
+          </button>
+        </div>
+      </form>
+    </main>
+
+    <aside class="side" aria-label="Evidence and actions">
+      <div class="tabs" role="tablist" aria-label="Side panel">
+        <button class="tab" role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="true" type="button">Sources</button>
+        <button class="tab" role="tab" id="tab-refund" aria-controls="panel-refund" aria-selected="false" tabindex="-1" type="button">Refund</button>
+      </div>
+      <section class="panel" id="panel-sources" role="tabpanel" aria-labelledby="tab-sources"></section>
+      <section class="panel" id="panel-refund" role="tabpanel" aria-labelledby="tab-refund" hidden></section>
+    </aside>
+  </div>
+</body>
+</html>

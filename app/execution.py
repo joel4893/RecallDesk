@@ -1,5 +1,6 @@
 
 import logging
+import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,11 +34,43 @@ DEMO_ORDERS = {
         "amount": "2000.00",
         "currency": "INR",
     },
+    # Each order can be refunded once (one idempotency key per order), so
+    # these two leave a fresh order for a rehearsal and for a final recording.
+    "ORD-1044": {
+        "customer": "Priya Sharma",
+        "charge": "ch_ORD-1044",
+        "amount": "2000.00",
+        "currency": "INR",
+    },
+    "ORD-1045": {
+        "customer": "Priya Sharma",
+        "charge": "ch_ORD-1045",
+        "amount": "2000.00",
+        "currency": "INR",
+    },
 }
 
 
 def get_invoke() -> Invoke:
     return Invoke.from_env()
+
+
+def _refund_params(order_id: str, order: dict) -> dict:
+    """The exact pay.create_refund arguments for a demo order.
+
+    Requesting a refund and looking up its status both use this, so they
+    always describe the same action.
+    """
+    return {
+        "refund_ref": f"rf_{order_id}",
+        "charge": order["charge"],
+        "amount": order["amount"],
+        "currency": order["currency"],
+    }
+
+
+def _refund_key(order_id: str) -> str:
+    return f"recalldesk:refund:{order_id}"
 
 
 def request_demo_refund(order_id: str) -> dict:
@@ -50,20 +83,13 @@ def request_demo_refund(order_id: str) -> dict:
             "message": "This order is not available in the demo dataset.",
         }
 
-    refund_ref = f"rf_{order_id}"
-
     invoke = get_invoke()
 
     try:
         result = invoke.call(
             tool="pay.create_refund",
-            params={
-                "refund_ref": refund_ref,
-                "charge": order["charge"],
-                "amount": order["amount"],
-                "currency": order["currency"],
-            },
-            idempotency_key=f"recalldesk:refund:{order_id}",
+            params=_refund_params(order_id, order),
+            idempotency_key=_refund_key(order_id),
             intent=f"Refund duplicate payment for synthetic order {order_id}",
         )
 
@@ -278,11 +304,20 @@ def verify_demo_refund(order_id: str) -> dict:
                 "reason": "invalid_provider_amount",
             }
 
+        # Each field the provider record must match, so callers can show
+        # exactly what was compared, not just the verdict.
+        checks = [
+            _check("refund_ref", refund_ref, record.get("refund_ref")),
+            _check("charge", order["charge"], record.get("charge")),
+            {
+                **_check("amount", order["amount"], record.get("amount")),
+                "match": actual_amount == expected_amount,
+            },
+            _check("currency", order["currency"], record.get("currency")),
+        ]
+
         matches = (
-            record.get("refund_ref") == refund_ref
-            and record.get("charge") == order["charge"]
-            and actual_amount == expected_amount
-            and record.get("currency") == order["currency"]
+            all(check["match"] for check in checks)
             and isinstance(record.get("provider_ref"), str)
             and bool(record.get("provider_ref"))
         )
@@ -291,6 +326,7 @@ def verify_demo_refund(order_id: str) -> dict:
             return {
                 "status": "unknown",
                 "reason": "provider_identity_mismatch",
+                "checks": checks,
             }
 
         provider_status = record.get("status")
@@ -308,6 +344,7 @@ def verify_demo_refund(order_id: str) -> dict:
                 "status": "unknown",
                 "reason": "provider_outcome_unsettled",
                 "provider_status": provider_status,
+                "checks": checks,
             }
 
         memory_content = f"""
@@ -353,6 +390,7 @@ not an unverified statement from an AI agent.
             "receipt_number": result.receipt.number,
             "receipt_verified": result.receipt.verified,
             "memory_persisted": remembered,
+            "checks": checks,
         }
 
     except InvokeError:
@@ -361,3 +399,105 @@ not an unverified statement from an AI agent.
             "status": "unknown",
             "reason": "invoke_verification_failed",
         }
+
+
+def _check(field: str, expected: str, provider_value) -> dict:
+    provider = None if provider_value is None else str(provider_value)[:120]
+    return {
+        "field": field,
+        "expected": expected,
+        "provider": provider,
+        "match": provider_value == expected,
+    }
+
+
+# Invoke's trace names the agent key by a fragment ("inv_live_AbC...xYz9").
+# The desk is screen-recorded and shared, so key material never leaves here.
+_KEY_FRAGMENT = re.compile(r"\binv_[A-Za-z]+_[^\s·,;)]+")
+
+_TRACE_STAGE_FIELDS = ("key", "label", "value", "detail", "state")
+
+
+def _public(value) -> str:
+    return _KEY_FRAGMENT.sub("inv_…", "" if value is None else str(value))
+
+
+def get_refund_status(order_id: str) -> dict:
+    """Where a demo refund stands in Invoke right now. Read-only.
+
+    preview() asks Invoke what this exact refund call would do, without
+    running anything; it also names the action's effect. trace() then reads
+    that effect's stages back from Invoke's ledger. Nothing here can create,
+    approve or retry a refund.
+    """
+    order = DEMO_ORDERS.get(order_id)
+
+    if order is None:
+        return {"status": "rejected", "reason": "unknown_demo_order"}
+
+    invoke = get_invoke()
+
+    try:
+        preview = invoke.preview(
+            "pay.create_refund",
+            _refund_params(order_id, order),
+            idempotency_key=_refund_key(order_id),
+        )
+    except InvokeError:
+        logger.exception("Invoke preview failed for order %s", order_id)
+        return {
+            "status": "unknown",
+            "order_id": order_id,
+            "reason": "invoke_unavailable",
+        }
+
+    result = {
+        "order_id": order_id,
+        "effect_id": preview.effect_id,
+        "preview": {
+            "verdict": preview.verdict,
+            "message": _public(preview.message),
+        },
+    }
+
+    if not preview.effect_id:
+        return {"status": "not_requested", **result}
+
+    try:
+        trace = invoke.trace(preview.effect_id)
+    except InvokeError as exc:
+        # preview names the effect a request *would* create; until one is
+        # made, Invoke has no record of it.
+        if "not found" in str(exc).lower():
+            return {"status": "not_requested", **result}
+
+        logger.exception("Invoke trace failed for order %s", order_id)
+        return {"status": "unknown", "reason": "trace_unavailable", **result}
+
+    stages = [
+        {field: _public(stage.get(field)) for field in _TRACE_STAGE_FIELDS}
+        for stage in trace.stages
+        if isinstance(stage, dict)
+    ]
+
+    # The trace's event list covers the agent's recent activity; keep only
+    # this effect's events.
+    events = [
+        {
+            "at": event.get("at"),
+            "type": event.get("type"),
+            "label": _public(event.get("label")),
+        }
+        for event in trace.events
+        if isinstance(event, dict) and event.get("effect_id") == trace.run_id
+    ]
+
+    receipt = next((s["value"] for s in stages if s["key"] == "receipt"), None)
+
+    return {
+        **result,
+        "status": trace.status,
+        "receipt_number": receipt if trace.status == "committed" else None,
+        "stages": stages,
+        "events": events,
+    }

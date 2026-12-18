@@ -34,14 +34,34 @@ import pytest  # noqa: E402
 from app import execution, memory  # noqa: E402
 
 
-class FakeInvoke:
-    """Stands in for the Invoke client and records every call it receives."""
+def _answer(value):
+    if isinstance(value, Exception):
+        raise value
+    return value
 
-    def __init__(self, output=None, verified=True, error=None):
+
+class FakeInvoke:
+    """Stands in for the Invoke client and records every call it receives.
+
+    preview and trace are what preview() and trace() return; an exception
+    there is raised instead.
+    """
+
+    def __init__(self, output=None, verified=True, error=None, preview=None, trace=None):
         self.output = output
         self.verified = verified
         self.error = error
+        self.preview_answer = preview
+        self.trace_answer = trace
         self.calls = []
+
+    def preview(self, tool, params, **kwargs):
+        self.calls.append({"preview": tool, "params": params, **kwargs})
+        return _answer(self.preview_answer)
+
+    def trace(self, effect_id):
+        self.calls.append({"trace": effect_id})
+        return _answer(self.trace_answer)
 
     def call(self, **kwargs):
         self.calls.append(kwargs)
@@ -56,7 +76,8 @@ class FakeInvoke:
 
 @pytest.fixture
 def use_invoke(monkeypatch):
-    """Install a FakeInvoke: use_invoke(output=..., verified=..., error=...)."""
+    """Install a FakeInvoke: use_invoke(output=..., verified=..., error=...,
+    preview=..., trace=...)."""
 
     def install(**kwargs):
         fake = FakeInvoke(**kwargs)
@@ -87,31 +108,48 @@ def memory_store(tmp_path, monkeypatch):
 def chat(monkeypatch):
     """Run one chat turn with a scripted model answer and no live services.
 
-    chat(model_answer, verification=None, message="test", memories=())
-    returns the /chat response dict; chat.saved holds what was retained.
+    chat(model_answer, verification=None, message="test", memories=(),
+         recall_error=None, groq_error=None)
+    returns the /chat response dict; chat.saved holds what was retained and
+    chat.prompts the messages sent to the model.
     """
     from app import agent
 
     saved = []
+    prompts = []
     monkeypatch.setattr(agent, "retain_interaction", lambda content: saved.append(content))
 
-    def run(model_answer, verification=None, message="test", memories=()):
+    def run(
+        model_answer,
+        verification=None,
+        message="test",
+        memories=(),
+        recall_error=None,
+        groq_error=None,
+    ):
         results = [SimpleNamespace(type="world", text=text) for text in memories]
         reply = SimpleNamespace(
             choices=[SimpleNamespace(message=SimpleNamespace(content=model_answer))]
         )
-        monkeypatch.setattr(
-            agent, "recall_interactions", lambda query: SimpleNamespace(results=results)
-        )
+
+        def recall(query):
+            return _answer(recall_error or SimpleNamespace(results=results))
+
+        def complete(**kwargs):
+            prompts.append(kwargs["messages"])
+            return _answer(groq_error or reply)
+
+        monkeypatch.setattr(agent, "recall_interactions", recall)
         monkeypatch.setattr(agent, "_get_live_verification", lambda msg: verification)
         monkeypatch.setattr(
             agent,
             "groq",
             SimpleNamespace(
-                chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kw: reply))
+                chat=SimpleNamespace(completions=SimpleNamespace(create=complete))
             ),
         )
         return agent.respond_to_customer(message)
 
     run.saved = saved
+    run.prompts = prompts
     return run

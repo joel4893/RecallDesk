@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 from dotenv import load_dotenv
 from hindsight_client import Hindsight
@@ -22,9 +23,24 @@ client = Hindsight(
     api_key=API_KEY
 )
 
+# The sync Hindsight client runs its HTTP session on the event loop of the
+# thread that first uses it, and fails ("Timeout context manager should be
+# used inside a task") when a different thread calls it later. FastAPI serves
+# requests from a pool of worker threads, so every call goes through this one
+# thread, which keeps a single event loop for the life of the process.
+_hindsight_thread = ThreadPoolExecutor(
+    max_workers=1,
+    thread_name_prefix="hindsight",
+)
+
+
+def _on_hindsight_thread(method, /, **kwargs):
+    return _hindsight_thread.submit(method, **kwargs).result()
+
 
 def create_memory_bank():
-    return client.create_bank(
+    return _on_hindsight_thread(
+        client.create_bank,
         bank_id=BANK_ID,
         name="RecallDesk - Priya Sharma",
         background=(
@@ -38,7 +54,8 @@ def create_memory_bank():
 
 
 def retain_interaction(content: str):
-    return client.retain(
+    return _on_hindsight_thread(
+        client.retain,
         bank_id=BANK_ID,
         content=content,
         context="Customer support interaction"
@@ -46,7 +63,8 @@ def retain_interaction(content: str):
 
 
 def recall_interactions(query: str):
-    return client.recall(
+    return _on_hindsight_thread(
+        client.recall,
         bank_id=BANK_ID,
         query=query,
         budget="mid"
@@ -54,12 +72,17 @@ def recall_interactions(query: str):
 
 
 def reflect_on_customer(query: str):
-    return client.reflect(
+    return _on_hindsight_thread(
+        client.reflect,
         bank_id=BANK_ID,
         query=query,
         budget="mid"
     )
 
 
+def get_version():
+    return _on_hindsight_thread(client.get_version)
+
+
 def close():
-    client.close()
+    _on_hindsight_thread(client.close)

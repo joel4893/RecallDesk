@@ -119,6 +119,18 @@ In a fresh conversation, RecallDesk recalls the previous case, checks the curren
 
 No second refund is required.
 
+## The Support Desk
+
+RecallDesk serves a support desk at `http://127.0.0.1:8000/`, built with plain HTML, CSS and JavaScript (no build step). It has three panes:
+
+- **Inbox:** Priya's conversation and her demo orders. Each order shows its refund state as Invoke reports it: not requested, held, or refunded.
+- **Conversation:** you play Priya. Each reply from RecallDesk shows how many memories it used and whether it checked the provider.
+- **Evidence:** select a reply to see its sources. You see the Hindsight memories it recalled and, for a refund question, the SimPay record compared field by field (refund ref, charge, amount, currency) with its Invoke receipt. The Refund tab requests a refund, then shows Invoke's trace as the refund moves from held for owner approval to committed with a receipt.
+
+The desk can request a refund but cannot approve one. A workspace owner approves it in Invoke, and the desk updates without a reload. Each demo order can be refunded once, so the dataset has four: `ORD-1042` to `ORD-1045`.
+
+The desk shows failures instead of hiding them. The top bar checks Groq, Hindsight, Invoke and SimPay. If Groq doesn't answer, there is no reply and the desk says so. If Hindsight doesn't answer, RecallDesk still replies, but the reply is marked as written without memory. Agent key fragments in Invoke's trace are masked before they reach the page.
+
 ## Technology Stack
 
 **Backend:** Python, FastAPI
@@ -141,13 +153,15 @@ RecallDesk/
 │   ├── main.py
 │   ├── agent.py
 │   ├── memory.py
-│   └── execution.py
+│   ├── execution.py
+│   ├── status.py         # service checks for the desk's top bar
+│   └── static/           # the support desk: index.html, app.css, app.js
 ├── services/
 │   └── simpay/
 │       └── server.py
 ├── scripts/
 │   └── memory_test.py
-├── tests/                # 114 tests, no API keys needed
+├── tests/                # 137 tests, no API keys needed
 ├── .github/workflows/
 │   └── tests.yml         # runs the tests on every push
 ├── data/                 # created at runtime, git-ignored
@@ -250,6 +264,10 @@ python -m uvicorn app.main:app \
   --port 8000
 ```
 
+Support desk:
+
+`http://127.0.0.1:8000/`
+
 API documentation:
 
 `http://127.0.0.1:8000/docs`
@@ -263,23 +281,28 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The 114 tests cover:
+The 137 tests cover:
 
 - **Governed execution:** every Invoke outcome (committed, approval required, outcome unknown, denied, error) maps to an honest status, and retries reuse one idempotency key.
 - **Verification:** a refund counts as confirmed only when the Invoke receipt is verified and the provider record matches the order, charge, amount and currency. Anything unproven stays `unknown`.
 - **Memory:** verified outcomes are saved to Hindsight once, failed saves are retried, and a failed save never hides a confirmed refund.
 - **Email guard:** answers that promise unavailable email are replaced, while the verified outcome is kept.
 - **API and SimPay:** status codes, input validation, no leaked error details, and every database connection closed.
+- **Support desk:** refund status read back from Invoke without creating anything, key fragments masked, service checks that time out instead of hanging, and honest replies when Groq or Hindsight is down.
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
+| GET | `/` | Support desk |
 | GET | `/health` | Service health |
 | POST | `/chat` | Customer conversation |
 | GET | `/customer-brief` | Generate a customer support handoff |
 | POST | `/demo/refunds/request` | Request a governed simulated refund |
 | GET | `/demo/refunds/{order_id}/verify` | Independently verify refund status |
+| GET | `/demo/refunds/{order_id}/status` | Read-only: where a refund stands in Invoke, with its trace |
+| GET | `/demo/orders` | The synthetic demo orders |
+| GET | `/demo/services` | Whether Groq, Hindsight, Invoke and SimPay answer |
 
 Example customer conversation:
 

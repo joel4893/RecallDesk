@@ -98,8 +98,9 @@ def test_verify_status_maps_to_http_code(client, monkeypatch, status, code):
         ("generate_customer_brief", "get", "/customer-brief", None),
         ("request_demo_refund", "post", "/demo/refunds/request", {"order_id": "ORD-1042"}),
         ("verify_demo_refund", "get", "/demo/refunds/ORD-1042/verify", None),
+        ("get_refund_status", "get", "/demo/refunds/ORD-1042/status", None),
     ],
-    ids=["chat", "customer-brief", "refund-request", "refund-verify"],
+    ids=["chat", "customer-brief", "refund-request", "refund-verify", "refund-status"],
 )
 def test_failures_are_502_and_never_leak_details(client, monkeypatch, caplog, target, method, url, body):
     monkeypatch.setattr(main, target, explode)
