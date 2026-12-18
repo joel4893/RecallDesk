@@ -5,7 +5,7 @@
 
 **Memory for context. Governance for action. Evidence for truth.**
 
-https://github.com/user-attachments/assets/9ab72fe3-2498-4bc5-86d8-c1a640735049
+https://github.com/user-attachments/assets/f83e5dcd-3685-43b6-a46e-c43a23e1357b
 
 **Read the write-up:** [Memory Isn't Truth: Building an AI Support Agent That Verifies Before It Acts](https://dev.to/joel_35ee4a2e1029ab3be255/memory-isnt-truth-building-an-ai-support-agent-that-verifies-before-it-acts-2nh7)
 
