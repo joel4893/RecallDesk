@@ -43,6 +43,10 @@ def test_an_empty_model_answer_is_an_error(chat):
         ("Can you check the status of my refund for ORD-1042?", True),
         ("Has my refund for ord-1042 been processed?", True),
         ("Did my ORD-1042 payment go through? Please confirm.", True),
+        # The desk's suggestion chips, word for word.
+        ("Did my refund for ORD-1042 go through? Last time nobody could tell me.", True),
+        ("What's the status of my refund for ORD-1043?", True),
+        ("I was charged twice for ORD-1042. Can you refund the duplicate?", False),
         ("Did my refund go through?", False),  # no order number
         ("I want a refund for ORD-1042.", False),  # not a status question
         ("What is the status of ORD-1042 shipping?", False),  # not about payment
@@ -60,7 +64,8 @@ def test_live_check_runs_only_for_refund_status_questions(monkeypatch, message, 
     result = agent._get_live_verification(message)
 
     assert (result is not None) is checks_provider
-    assert checked == (["ORD-1042"] if checks_provider else [])
+    named = agent.ORDER_PATTERN.search(message)
+    assert checked == ([named.group(0).upper()] if checks_provider else [])
 
 
 def test_a_failed_live_check_is_reported_as_unknown(monkeypatch):

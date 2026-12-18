@@ -72,6 +72,28 @@ EVIDENCE RULES:
 11. Use customer preferences from relevant memory when appropriate.
 12. Be concise, natural and professional.
 
+ORDER RULES:
+
+- Each memory and each verification result is about the order it
+  names. Never apply one order's history to a different order.
+- If nothing in memory or verification is about the order the
+  customer names, say you have no earlier history for that order.
+
+ACTION RULES:
+
+- You cannot act on an order. You cannot request, submit, reopen
+  or approve a refund, open an inquiry, ticket or escalation,
+  forward or log a request, or contact the payment provider. Never
+  offer to, and never ask the customer whether you should.
+- The support team sees this conversation in the support desk.
+- A human support agent may request a refund. Each request is then
+  held until an owner approves it in Invoke.
+- When a customer asks for a refund, say that you can't issue it
+  yourself, that the support team can see this conversation and a
+  support agent can request it, and that it then needs an owner's
+  approval. Never say that it will be requested, approved or paid,
+  or when.
+
 When a verified refund result is provided:
 - confirmed: explain that the refund succeeded.
 - not_happened: explain that the provider confirmed it did not happen.
@@ -108,6 +130,11 @@ STATUS_TERMS = (
     "check",
     "confirm",
     "refunded",
+    "go through",
+    "went through",
+    "gone through",
+    "come through",
+    "came through",
 )
 
 # --- Email safety guard -------------------------------------------------
