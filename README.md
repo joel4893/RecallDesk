@@ -13,6 +13,10 @@ RecallDesk is a memory-powered AI customer-support agent that remembers customer
 
 Built for **Hack With Hyderabad 4.0**, RecallDesk combines Hindsight, Groq, Invoke and a simulated payment provider to demonstrate how AI agents can deliver continuity without sacrificing execution safety.
 
+![The RecallDesk support desk just after an owner approved the ORD-1045 refund in Invoke](docs/desk-refund-approved.png)
+
+*The support desk just after an owner approved Priya's refund for ORD-1045 in Invoke. The refund is committed with Invoke's receipt, and the trace shows who cleared it. This is a frame from the demo video; the customer and payments are synthetic.*
+
 ## The Problem
 
 Traditional AI customer-support agents often operate with limited conversational context. When a customer returns, they may need to repeat their issue, explain previous interactions and ask again about unresolved actions.
@@ -161,9 +165,10 @@ RecallDesk/
 │       └── server.py
 ├── scripts/
 │   └── memory_test.py
-├── tests/                # 137 tests, no API keys needed
+├── tests/                # 140 tests, no API keys needed
 ├── .github/workflows/
 │   └── tests.yml         # runs the tests on every push
+├── docs/                 # README screenshot
 ├── data/                 # created at runtime, git-ignored
 ├── requirements.txt
 ├── requirements-dev.txt
@@ -281,7 +286,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The 137 tests cover:
+The 140 tests cover:
 
 - **Governed execution:** every Invoke outcome (committed, approval required, outcome unknown, denied, error) maps to an honest status, and retries reuse one idempotency key.
 - **Verification:** a refund counts as confirmed only when the Invoke receipt is verified and the provider record matches the order, charge, amount and currency. Anything unproven stays `unknown`.
